@@ -1,0 +1,169 @@
+{
+  "entities": {
+    "Note": {
+      "title": "Note",
+      "description": "A user-owned note supporting Myanmar/English text, automatic calculations, checklists, attachments, folders, and soft-delete trash state.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Note title (0-300 chars)." },
+        "content": { "type": "string", "description": "Main note body text (0-100000 chars)." },
+        "folderId": { "type": "string", "description": "Folder identifier or empty string." },
+        "category": { "type": "string", "description": "Category label (e.g. General, Finance, Work)." },
+        "colorKey": { "type": "string", "description": "Named card color palette key." },
+        "tags": { "type": "array", "description": "Bounded list of up to 20 tag strings." },
+        "checklistJson": { "type": "string", "description": "Serialized checklist items JSON." },
+        "attachmentsJson": { "type": "string", "description": "Serialized attachment metadata JSON." },
+        "calculatedTotal": { "type": "number", "description": "Optional computed total of expressions in the note." },
+        "autoCalcEnabled": { "type": "boolean", "description": "Whether automatic expression detection is enabled." },
+        "pinned": { "type": "boolean", "description": "Whether note is pinned." },
+        "favorite": { "type": "boolean", "description": "Whether note is favorited." },
+        "trashed": { "type": "boolean", "description": "Soft-delete flag." },
+        "trashedAtMillis": { "type": "integer", "description": "Optional epoch millis when moved to trash." },
+        "reminderAtMillis": { "type": "integer", "description": "Optional epoch millis for reminder notification." },
+        "versionNumber": { "type": "integer", "description": "Monotonic version counter starting at 1." },
+        "clientUpdatedAtMillis": { "type": "integer", "description": "Client modification timestamp in epoch millis for conflict resolution." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "title",
+        "content",
+        "folderId",
+        "category",
+        "colorKey",
+        "tags",
+        "checklistJson",
+        "attachmentsJson",
+        "autoCalcEnabled",
+        "pinned",
+        "favorite",
+        "trashed",
+        "versionNumber",
+        "clientUpdatedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "NoteVersion": {
+      "title": "NoteVersion",
+      "description": "Immutable historical snapshot of a note for version recovery.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "noteId": { "type": "string", "description": "Parent note ID." },
+        "title": { "type": "string", "description": "Snapshot title." },
+        "content": { "type": "string", "description": "Snapshot content." },
+        "checklistJson": { "type": "string", "description": "Snapshot checklist JSON." },
+        "calculatedTotal": { "type": "number", "description": "Optional snapshot calculated total." },
+        "versionNumber": { "type": "integer", "description": "Version number." },
+        "changeSummary": { "type": "string", "description": "Description of why snapshot was captured." },
+        "clientCreatedAtMillis": { "type": "integer", "description": "Client timestamp in epoch millis." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "noteId",
+        "title",
+        "content",
+        "checklistJson",
+        "versionNumber",
+        "changeSummary",
+        "clientCreatedAtMillis",
+        "createdAt"
+      ]
+    },
+    "DeletionLog": {
+      "title": "DeletionLog",
+      "description": "Audit log entry recording trash, restore, version restore, and permanent deletion events.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "noteId": { "type": "string", "description": "Related note ID." },
+        "noteTitle": { "type": "string", "description": "Note title at event time." },
+        "notePreview": { "type": "string", "description": "Short content preview." },
+        "actionType": { "type": "string", "enum": ["TRASHED", "RESTORED", "VERSION_RESTORED", "PERMANENTLY_DELETED"], "description": "Recovery event type." },
+        "clientTimestampMillis": { "type": "integer", "description": "Client event timestamp in epoch millis." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "noteId",
+        "noteTitle",
+        "notePreview",
+        "actionType",
+        "clientTimestampMillis",
+        "createdAt"
+      ]
+    },
+    "Folder": {
+      "title": "Folder",
+      "description": "User-created folder for organizing notes.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "name": { "type": "string", "description": "Folder name (1-80 chars)." },
+        "colorKey": { "type": "string", "description": "Named folder color key." },
+        "iconKey": { "type": "string", "description": "Named folder icon key." },
+        "deleted": { "type": "boolean", "description": "Soft-delete flag for folder sync." },
+        "clientUpdatedAtMillis": { "type": "integer", "description": "Client update timestamp in epoch millis." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": [
+        "userId",
+        "name",
+        "colorKey",
+        "iconKey",
+        "deleted",
+        "clientUpdatedAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BackupMeta": {
+      "title": "BackupMeta",
+      "description": "Cloud backup summary metadata for a user.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "totalBackedUpNotes": { "type": "integer", "description": "Count of active backed up notes." },
+        "deviceName": { "type": "string", "description": "Last device model that synced." },
+        "lastBackupAt": { "type": "string", "format": "date-time", "description": "Server timestamp of last backup." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server creation timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server update timestamp." }
+      },
+      "required": [
+        "userId",
+        "totalBackedUpNotes",
+        "deviceName",
+        "lastBackupAt",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/Note" },
+      "description": "User-private notes collection."
+    },
+    "/users/{userId}/noteVersions/{versionId}": {
+      "schema": { "$ref": "#/entities/NoteVersion" },
+      "description": "User-private note version history snapshots."
+    },
+    "/users/{userId}/deletionLogs/{logId}": {
+      "schema": { "$ref": "#/entities/DeletionLog" },
+      "description": "User-private deletion and recovery audit log."
+    },
+    "/users/{userId}/folders/{folderId}": {
+      "schema": { "$ref": "#/entities/Folder" },
+      "description": "User-private note folders."
+    },
+    "/users/{userId}/meta/{metaId}": {
+      "schema": { "$ref": "#/entities/BackupMeta" },
+      "description": "User-private backup metadata document."
+    }
+  }
+}

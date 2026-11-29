@@ -1,0 +1,282 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default deny catch-all
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidNote(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.title is string &&
+             data.title.size() <= 300 &&
+             data.content is string &&
+             data.content.size() <= 100000 &&
+             data.folderId is string &&
+             data.folderId.size() <= 128 &&
+             data.category is string &&
+             data.category.size() <= 80 &&
+             data.colorKey is string &&
+             data.colorKey.size() <= 32 &&
+             data.tags is list &&
+             data.tags.size() <= 20 &&
+             (data.tags.size() == 0 || data.tags[0] is string) &&
+             data.checklistJson is string &&
+             data.checklistJson.size() <= 50000 &&
+             data.attachmentsJson is string &&
+             data.attachmentsJson.size() <= 20000 &&
+             (!('calculatedTotal' in data) || data.calculatedTotal is number) &&
+             data.autoCalcEnabled is bool &&
+             data.pinned is bool &&
+             data.favorite is bool &&
+             data.trashed is bool &&
+             (!('trashedAtMillis' in data) || (data.trashedAtMillis is int && data.trashedAtMillis >= 0)) &&
+             (!('reminderAtMillis' in data) || (data.reminderAtMillis is int && data.reminderAtMillis >= 0)) &&
+             data.versionNumber is int &&
+             data.versionNumber >= 1 &&
+             data.clientUpdatedAtMillis is int &&
+             data.clientUpdatedAtMillis >= 0 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidNoteVersion(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             isValidId(data.noteId) &&
+             data.title is string &&
+             data.title.size() <= 300 &&
+             data.content is string &&
+             data.content.size() <= 100000 &&
+             data.checklistJson is string &&
+             data.checklistJson.size() <= 50000 &&
+             (!('calculatedTotal' in data) || data.calculatedTotal is number) &&
+             data.versionNumber is int &&
+             data.versionNumber >= 1 &&
+             data.changeSummary is string &&
+             data.changeSummary.size() <= 120 &&
+             data.clientCreatedAtMillis is int &&
+             data.clientCreatedAtMillis >= 0 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    function isValidDeletionLog(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             isValidId(data.noteId) &&
+             data.noteTitle is string &&
+             data.noteTitle.size() <= 300 &&
+             data.notePreview is string &&
+             data.notePreview.size() <= 500 &&
+             data.actionType in ['TRASHED', 'RESTORED', 'VERSION_RESTORED', 'PERMANENTLY_DELETED'] &&
+             data.clientTimestampMillis is int &&
+             data.clientTimestampMillis >= 0 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time;
+    }
+
+    function isValidFolder(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.name is string &&
+             data.name.size() >= 1 &&
+             data.name.size() <= 80 &&
+             data.colorKey is string &&
+             data.colorKey.size() <= 32 &&
+             data.iconKey is string &&
+             data.iconKey.size() <= 32 &&
+             data.deleted is bool &&
+             data.clientUpdatedAtMillis is int &&
+             data.clientUpdatedAtMillis >= 0 &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    function isValidBackupMeta(data) {
+      return data.userId is string &&
+             data.userId.size() >= 1 &&
+             data.userId.size() <= 128 &&
+             data.totalBackedUpNotes is int &&
+             data.totalBackedUpNotes >= 0 &&
+             data.deviceName is string &&
+             data.deviceName.size() <= 120 &&
+             data.lastBackupAt is timestamp &&
+             data.lastBackupAt <= request.time &&
+             data.createdAt is timestamp &&
+             data.createdAt <= request.time &&
+             data.updatedAt is timestamp &&
+             data.updatedAt <= request.time;
+    }
+
+    match /users/{userId}/notes/{noteId} {
+      allow get: if isOwner(userId) && isValidId(noteId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(noteId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'content', 'folderId', 'category', 'colorKey',
+                         'tags', 'checklistJson', 'attachmentsJson', 'autoCalcEnabled',
+                         'pinned', 'favorite', 'trashed', 'versionNumber',
+                         'clientUpdatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'content', 'folderId', 'category', 'colorKey',
+                         'tags', 'checklistJson', 'attachmentsJson', 'calculatedTotal',
+                         'autoCalcEnabled', 'pinned', 'favorite', 'trashed',
+                         'trashedAtMillis', 'reminderAtMillis', 'versionNumber',
+                         'clientUpdatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidNote(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(noteId) &&
+                       isValidNote(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'title', 'content', 'folderId', 'category', 'colorKey',
+                         'tags', 'checklistJson', 'attachmentsJson', 'calculatedTotal',
+                         'autoCalcEnabled', 'pinned', 'favorite', 'trashed',
+                         'trashedAtMillis', 'reminderAtMillis', 'versionNumber',
+                         'clientUpdatedAtMillis', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(noteId);
+    }
+
+    match /users/{userId}/noteVersions/{versionId} {
+      allow get: if isOwner(userId) && isValidId(versionId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(versionId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'noteId', 'title', 'content', 'checklistJson',
+                         'versionNumber', 'changeSummary', 'clientCreatedAtMillis', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'noteId', 'title', 'content', 'checklistJson',
+                         'calculatedTotal', 'versionNumber', 'changeSummary',
+                         'clientCreatedAtMillis', 'createdAt'
+                       ]) &&
+                       isValidNoteVersion(incoming());
+
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(versionId);
+    }
+
+    match /users/{userId}/deletionLogs/{logId} {
+      allow get: if isOwner(userId) && isValidId(logId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(logId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'noteId', 'noteTitle', 'notePreview',
+                         'actionType', 'clientTimestampMillis', 'createdAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'noteId', 'noteTitle', 'notePreview',
+                         'actionType', 'clientTimestampMillis', 'createdAt'
+                       ]) &&
+                       isValidDeletionLog(incoming());
+
+      allow update: if false;
+      allow delete: if isOwner(userId) && isValidId(logId);
+    }
+
+    match /users/{userId}/folders/{folderId} {
+      allow get: if isOwner(userId) && isValidId(folderId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(folderId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'name', 'colorKey', 'iconKey', 'deleted',
+                         'clientUpdatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'name', 'colorKey', 'iconKey', 'deleted',
+                         'clientUpdatedAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidFolder(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(folderId) &&
+                       isValidFolder(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'colorKey', 'iconKey', 'deleted',
+                         'clientUpdatedAtMillis', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(folderId);
+    }
+
+    match /users/{userId}/meta/{metaId} {
+      allow get: if isOwner(userId) && isValidId(metaId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(metaId) &&
+                       incoming().userId == userId &&
+                       incoming().keys().hasAll([
+                         'userId', 'totalBackedUpNotes', 'deviceName',
+                         'lastBackupAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'totalBackedUpNotes', 'deviceName',
+                         'lastBackupAt', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidBackupMeta(incoming());
+
+      allow update: if isOwner(userId) &&
+                       isValidId(metaId) &&
+                       isValidBackupMeta(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'totalBackedUpNotes', 'deviceName', 'lastBackupAt', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(metaId);
+    }
+  }
+}

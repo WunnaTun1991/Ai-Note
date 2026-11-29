@@ -1,0 +1,6 @@
+{
+  "name": "AI Note",
+  "description": "Smart Myanmar Note & Calculator with automatic date-tagged arithmetic, Google cloud sync, version recovery, and AI note tools.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
